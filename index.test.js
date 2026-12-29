@@ -9,6 +9,7 @@ const {
   packageWheelUrl,
   PACKAGE_RELEASES,
   parseReport,
+  readInputs,
   resolveWorkspaceFile,
   validateInputs,
 } = require('./index');
@@ -62,4 +63,49 @@ test('Python subprocess receives a minimal environment without workflow secrets'
   assert.equal(env.PYTHONIOENCODING, 'utf-8');
   assert.equal(Object.hasOwn(env, 'GITHUB_TOKEN'), false);
   assert.equal(Object.hasOwn(env, 'INPUT_TRANSLATION'), false);
+});
+
+test('runner hyphenated inputs reach the CSV validator and override aliases', () => {
+  const values = readInputs({
+    INPUT_SOURCE: 'src.csv',
+    INPUT_TRANSLATION: 'mn.csv',
+    'INPUT_SOURCE-LOCALE': 'ru',
+    'INPUT_FAIL-ON': 'never',
+    'INPUT_PACKAGE-VERSION': '0.1.0',
+    INPUT_SOURCE_LOCALE: 'en',
+    INPUT_FAIL_ON: 'error',
+    INPUT_PACKAGE_VERSION: '0.1.1',
+  });
+  validateInputs(values);
+  assert.equal(values.packageVersion, '0.1.0');
+  assert.deepEqual(buildValidationArgs(values.source, values.translation, values), [
+    '-m', 'mnloc.cli', 'validate', 'src.csv', 'mn.csv', '--locale', 'mn',
+    '--source-locale', 'ru', '--format', 'json', '--fail-on', 'never',
+  ]);
+});
+
+test('runner input for an unpinned release is rejected before installation', () => {
+  const values = readInputs({ 'INPUT_PACKAGE-VERSION': '99.0.0' });
+  assert.throws(() => validateInputs(values), /not pinned/);
+});
+
+test('default wheel matches the v0.1.1 release asset and checksum', () => {
+  const values = readInputs({});
+  validateInputs(values);
+  assert.equal(values.failOn, 'error');
+  assert.equal(values.sourceLocale, '');
+  assert.equal(values.packageVersion, '0.1.1');
+  assert.equal(packageWheelUrl(values.packageVersion),
+    'https://github.com/KaZu-2K/mongolian-localization-toolkit/releases/download/v0.1.1/' +
+    'mongolian_localization_toolkit-0.1.1-py3-none-any.whl' +
+    '#sha256=83f5d381adb75f81326e86186fd1929508bbcf2957eb1264a85392458c8ef75f');
+});
+
+test('direct callers using underscore aliases remain compatible', () => {
+  const values = readInputs({
+    INPUT_SOURCE_LOCALE: 'uk', INPUT_FAIL_ON: 'warning', INPUT_PACKAGE_VERSION: '0.1.0',
+  });
+  assert.equal(values.sourceLocale, 'uk');
+  assert.equal(values.failOn, 'warning');
+  assert.equal(values.packageVersion, '0.1.0');
 });

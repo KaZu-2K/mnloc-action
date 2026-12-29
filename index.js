@@ -6,7 +6,12 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const MAX_OUTPUT_BYTES = 20 * 1024 * 1024;
+const DEFAULT_PACKAGE_VERSION = '0.1.1';
 const PACKAGE_RELEASES = Object.freeze({
+  '0.1.1': Object.freeze({
+    asset: 'mongolian_localization_toolkit-0.1.1-py3-none-any.whl',
+    sha256: '83f5d381adb75f81326e86186fd1929508bbcf2957eb1264a85392458c8ef75f',
+  }),
   '0.1.0': Object.freeze({
     asset: 'mongolian_localization_toolkit-0.1.0-py3-none-any.whl',
     sha256: '4d3bed8ebff96a36aed7989907d13d27ad5c4d2a9247b14e34f38d20cc04a537',
@@ -139,15 +144,21 @@ function run(command, args, options) {
   });
 }
 
-async function main() {
-  const values = {
-    source: (process.env.INPUT_SOURCE || '').trim(),
-    translation: (process.env.INPUT_TRANSLATION || '').trim(),
-    locale: (process.env.INPUT_LOCALE || 'mn').trim(),
-    sourceLocale: (process.env.INPUT_SOURCE_LOCALE || '').trim(),
-    failOn: (process.env.INPUT_FAIL_ON || 'error').trim(),
-    packageVersion: (process.env.INPUT_PACKAGE_VERSION || '0.1.0').trim(),
+function readInputs(env = process.env) {
+  // GitHub's runner uppercases input IDs and preserves hyphens.
+  // Accept underscore aliases for callers running the entry point directly.
+  return {
+    source: (env.INPUT_SOURCE || '').trim(),
+    translation: (env.INPUT_TRANSLATION || '').trim(),
+    locale: (env.INPUT_LOCALE || 'mn').trim(),
+    sourceLocale: (env['INPUT_SOURCE-LOCALE'] ?? env.INPUT_SOURCE_LOCALE ?? '').trim(),
+    failOn: (env['INPUT_FAIL-ON'] ?? env.INPUT_FAIL_ON ?? 'error').trim(),
+    packageVersion: (env['INPUT_PACKAGE-VERSION'] ?? env.INPUT_PACKAGE_VERSION ?? DEFAULT_PACKAGE_VERSION).trim(),
   };
+}
+
+async function main() {
+  const values = readInputs();
   validateInputs(values);
   const wheelUrl = packageWheelUrl(values.packageVersion);
   const workspace = process.env.GITHUB_WORKSPACE;
@@ -175,7 +186,7 @@ async function main() {
       { cwd: temp, env },
     );
     if (install.code !== 0) {
-      throw new Error(`Could not install mnloc ${values.packageVersion} from public PyPI (exit ${install.code}).`);
+      throw new Error(`Could not install mnloc ${values.packageVersion} from the GitHub release (exit ${install.code}).`);
     }
     const result = await run(python, buildValidationArgs(safeSource, safeTranslation, values), { cwd: temp, env });
     if (result.code !== 0 && result.code !== 1) {
@@ -204,6 +215,7 @@ module.exports = {
   packageWheelUrl,
   PACKAGE_RELEASES,
   parseReport,
+  readInputs,
   resolveExistingWorkspaceFile,
   resolveWorkspaceFile,
   validateInputs,

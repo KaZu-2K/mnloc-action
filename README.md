@@ -24,7 +24,9 @@ jobs:
           fail-on: error
 ```
 
-The action supports `mnloc` JSON and locale-column CSV inputs. `source-locale` selects the source column for CSV, and `fail-on` accepts `error`, `warning`, or `never`. The package version is pinned to `0.1.0` by default. This action release accepts only versions with a wheel URL and SHA-256 recorded in its source.
+The action checks JSON and locale-column CSV files. Set `source-locale` to select the source column. Set `fail-on` to `error`, `warning` or `never`. Choosing `never` still reports findings. Invalid files and installation failures still fail the step.
+
+The example uses the published `v0.1.0` Action with its original defaults. For custom `source-locale`, `fail-on` or `package-version` values, use a commit or release containing the hyphenated input fix. This revision defaults to toolkit `0.1.1` and also accepts `package-version: "0.1.0"`. Both wheels are pinned to GitHub release assets by SHA-256.
 
 Outputs are `status`, `error-count`, and `warning-count`. The step summary reports counts only. Input paths must resolve inside `GITHUB_WORKSPACE`; paths are passed as separate process arguments without a shell. The action does not call translation APIs, use extra credits, store catalog contents, or write a JSON report.
 
