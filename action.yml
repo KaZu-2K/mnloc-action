@@ -1,0 +1,39 @@
+name: MNPlay localization catalog QA
+description: Run read-only key, placeholder, markup, Unicode, and coverage checks with mnloc.
+author: KaZu-2K
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  source:
+    description: Source catalog path relative to the checked-out workspace.
+    required: true
+  translation:
+    description: Translation catalog path relative to the checked-out workspace.
+    required: true
+  locale:
+    description: Target locale profile.
+    required: false
+    default: mn
+  source-locale:
+    description: Source column for locale-column CSV input.
+    required: false
+    default: ''
+  fail-on:
+    description: Fail the step on errors, warnings, or never.
+    required: false
+    default: error
+  package-version:
+    description: Exact public PyPI version of mongolian-localization-toolkit.
+    required: false
+    default: 0.1.0
+outputs:
+  status:
+    description: clean or findings.
+  error-count:
+    description: Number of structural errors.
+  warning-count:
+    description: Number of structural warnings.
+runs:
+  using: node24
+  main: index.js

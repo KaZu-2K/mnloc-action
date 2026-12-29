@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_public_package_integration:
+        description: Run the end-to-end action against the public PyPI release.
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: node --test index.test.js
+      - name: Validate clean synthetic catalog through the action
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_public_package_integration }}
+        id: clean
+        uses: ./
+        with:
+          source: examples/source.json
+          translation: examples/mn.json
+      - name: Assert clean catalog result
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_public_package_integration }}
+        env:
+          RESULT: ${{ steps.clean.outputs.status }}
+        run: test "$RESULT" = clean
+      - name: Validate broken synthetic catalog through the action
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_public_package_integration }}
+        id: broken
+        uses: ./
+        continue-on-error: true
+        with:
+          source: examples/source.json
+          translation: examples/broken.json
+      - name: Assert broken catalog result
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_public_package_integration }}
+        env:
+          RESULT: ${{ steps.broken.outputs.status }}
+          OUTCOME: ${{ steps.broken.outcome }}
+        run: test "$RESULT" = findings && test "$OUTCOME" = failure
