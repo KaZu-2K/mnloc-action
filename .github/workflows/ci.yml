@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       run_public_package_integration:
-        description: Run the end-to-end action against the public PyPI release.
+        description: Run the end-to-end action against the public toolkit release wheel.
         required: false
         type: boolean
         default: false

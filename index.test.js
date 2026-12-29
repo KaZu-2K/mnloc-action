@@ -6,6 +6,8 @@ const path = require('node:path');
 const {
   buildPythonEnvironment,
   buildValidationArgs,
+  packageWheelUrl,
+  PACKAGE_RELEASES,
   parseReport,
   resolveWorkspaceFile,
   validateInputs,
@@ -30,6 +32,13 @@ test('input validation rejects unsupported flags and non-exact versions', () => 
   assert.doesNotThrow(() => validateInputs(values));
   assert.throws(() => validateInputs({ ...values, failOn: 'all' }), /fail-on/);
   assert.throws(() => validateInputs({ ...values, packageVersion: 'latest; echo bad' }), /exact numeric version/);
+  assert.throws(() => validateInputs({ ...values, packageVersion: '0.2.0' }), /not pinned/);
+});
+
+test('the package wheel URL is pinned to a SHA-256 release asset', () => {
+  const url = packageWheelUrl('0.1.0');
+  assert.match(url, /releases\/download\/v0\.1\.0\/mongolian_localization_toolkit-0\.1\.0-py3-none-any\.whl/);
+  assert.match(url, new RegExp(`#sha256=${PACKAGE_RELEASES['0.1.0'].sha256}$`));
 });
 
 test('report parsing returns counts only and rejects malformed reports', () => {

@@ -6,6 +6,12 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const MAX_OUTPUT_BYTES = 20 * 1024 * 1024;
+const PACKAGE_RELEASES = Object.freeze({
+  '0.1.0': Object.freeze({
+    asset: 'mongolian_localization_toolkit-0.1.0-py3-none-any.whl',
+    sha256: '4d3bed8ebff96a36aed7989907d13d27ad5c4d2a9247b14e34f38d20cc04a537',
+  }),
+});
 
 function resolveWorkspaceFile(workspace, value, name) {
   if (!value || !value.trim()) throw new Error(`${name} input is required.`);
@@ -40,6 +46,15 @@ function validateInputs(values) {
   if (!/^\d+(?:\.\d+){1,3}(?:[A-Za-z0-9.+-]*)$/.test(values.packageVersion)) {
     throw new Error('package-version must be an exact numeric version.');
   }
+  if (!Object.hasOwn(PACKAGE_RELEASES, values.packageVersion)) {
+    throw new Error(`package-version ${values.packageVersion} is not pinned by this action release.`);
+  }
+}
+
+function packageWheelUrl(version) {
+  const release = PACKAGE_RELEASES[version];
+  if (!release) throw new Error(`package-version ${version} is not pinned by this action release.`);
+  return `https://github.com/KaZu-2K/mongolian-localization-toolkit/releases/download/v${version}/${release.asset}#sha256=${release.sha256}`;
 }
 
 function buildValidationArgs(source, translation, values) {
@@ -134,6 +149,7 @@ async function main() {
     packageVersion: (process.env.INPUT_PACKAGE_VERSION || '0.1.0').trim(),
   };
   validateInputs(values);
+  const wheelUrl = packageWheelUrl(values.packageVersion);
   const workspace = process.env.GITHUB_WORKSPACE;
   if (!workspace) throw new Error('GITHUB_WORKSPACE is unavailable.');
   const source = resolveWorkspaceFile(workspace, values.source, 'source');
@@ -154,8 +170,7 @@ async function main() {
       python,
       [
         '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', '--no-deps',
-        '--no-cache-dir', '--index-url', 'https://pypi.org/simple', '--target', target,
-        `mongolian-localization-toolkit==${values.packageVersion}`,
+        '--no-cache-dir', '--no-index', '--require-hashes', '--target', target, wheelUrl,
       ],
       { cwd: temp, env },
     );
@@ -186,6 +201,8 @@ if (require.main === module) {
 module.exports = {
   buildPythonEnvironment,
   buildValidationArgs,
+  packageWheelUrl,
+  PACKAGE_RELEASES,
   parseReport,
   resolveExistingWorkspaceFile,
   resolveWorkspaceFile,
